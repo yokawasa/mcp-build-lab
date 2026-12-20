@@ -26,9 +26,20 @@ async function setup(t) {
   };
 }
 
+for (const method of ['server/discover', 'tools/list']) {
+  test(method + ' includes the required MCP 2026-07-28 cache hints', async t => {
+    const { call } = await setup(t);
+    const result = await call(method, {}, { tasks: false });
+    assert.equal(result.resultType, 'complete');
+    assert.equal(result.ttlMs, 0);
+    assert.equal(result.cacheScope, 'private');
+  });
+}
+
 test('discovery and tool schemas match the article', async t => {
   const { call } = await setup(t);
   const server = await call('server/discover');
+  assert.ok(server.capabilities.tools);
   assert.deepEqual(server.supportedVersions, ['2026-07-28']);
   assert.equal(server._meta['io.modelcontextprotocol/serverInfo'].name, 'mcp-build-lab');
   assert.deepEqual(Object.keys(server.capabilities.extensions).sort(),
