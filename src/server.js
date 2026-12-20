@@ -4,6 +4,8 @@ import { VERSION, TASKS, EVENTS, RpcError, isObject, event, tools } from './cont
 
 const supportedVersions = [VERSION];
 const capabilities = { tools: {}, extensions: { [TASKS]: {}, [EVENTS]: {} } };
+// MCP 2026-07-28 requires cache hints even when the lab wants immediate refresh.
+const cacheHints = { ttlMs: 0, cacheScope: 'private' };
 const info = { name: 'mcp-build-lab', version: '0.1.0' };
 const named = new Set(['tools/call', 'events/stream', 'events/poll', 'events/subscribe', 'events/unsubscribe']);
 
@@ -41,8 +43,8 @@ function dispatch(lab, method, params, id, res) {
   switch (method) {
     case 'ping': return {};
     case 'server/discover':
-      return { supportedVersions, capabilities, _meta: { 'io.modelcontextprotocol/serverInfo': info } };
-    case 'tools/list': return { tools };
+      return { supportedVersions, capabilities, ...cacheHints, _meta: { 'io.modelcontextprotocol/serverInfo': info } };
+    case 'tools/list': return { tools, ...cacheHints };
     case 'tools/call': {
       const extensions = params._meta?.['io.modelcontextprotocol/clientCapabilities']?.extensions;
       return lab.call(params.name, params.arguments === undefined ? {} : params.arguments,
