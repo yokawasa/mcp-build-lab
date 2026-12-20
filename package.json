@@ -1,0 +1,16 @@
+{
+  "name": "mcp-build-lab",
+  "version": "0.1.0",
+  "description": "Local build simulator for MCP tool tests, Tasks and Events",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test",
+    "trigger": "node scripts/trigger.js",
+    "demo": "node scripts/demo.js",
+    "test:postman": "node scripts/postman.js"
+  }
+}
