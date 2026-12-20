@@ -214,3 +214,44 @@ test('disconnected synchronous client leaves no finished build event', async t =
   await wait(1000);
   assert.deepEqual((await call('events/poll', { ...subscription, cursor })).events, []);
 });
+
+test('maxAgeMs only flags missed events in the subscribed project', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
+  const events = new BuildEvents();
+  const demo = { ...subscription, arguments: { project: 'demo' }, maxAgeMs: 1000 };
+  const { cursor } = events.poll(demo);
+  events.publish({ project: 'other' });
+  t.mock.timers.tick(1001);
+
+  const skipped = events.poll({ ...demo, cursor });
+  assert.equal(skipped.truncated, false);
+  assert.notEqual(skipped.cursor, cursor);
+  assert.deepEqual(skipped.events, []);
+
+  events.publish({ project: 'demo' });
+  events.publish({ project: 'other' });
+  t.mock.timers.tick(1001);
+  events.publish({ project: 'demo', buildId: 'build-fresh' });
+  const page = events.poll({ ...demo, cursor: skipped.cursor });
+  assert.equal(page.truncated, true);
+  assert.deepEqual(page.events.map(e => e.data.buildId), ['build-fresh']);
+  assert.equal(events.poll({ ...demo, cursor: page.cursor }).truncated, false);
+});
+
+test('push resume ignores expired builds from other projects', async t => {
+  const { call, request } = await setup(t);
+  const filter = { ...subscription, arguments: { project: 'demo' } };
+  const { cursor } = await call('events/poll', filter);
+  await call('tools/call', run({ project: 'other' }), { tasks: false });
+  await wait(10); // Move beyond the timestamp of the build, even at millisecond precision.
+  const stream = frames(await request('events/stream', { ...filter, cursor, maxAgeMs: 0 },
+    { signal: AbortSignal.timeout(5000) }));
+  try {
+    const active = (await stream.next()).value;
+    assert.equal(active.method, 'notifications/events/active');
+    assert.equal(active.params.truncated, false);
+    assert.notEqual(active.params.cursor, cursor);
+  } finally {
+    await stream.return();
+  }
+});

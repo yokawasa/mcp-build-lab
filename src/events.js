@@ -29,6 +29,7 @@ export class BuildEvents {
       throw new RpcError(-32602, 'Invalid cursor or maxAgeMs');
     }
 
+    const matches = ({ occurrence }) => !args.project || args.project === occurrence.data.project;
     const oldest = this.#sequence - this.#log.length;
     let position = this.#sequence;
     let truncated = false;
@@ -44,13 +45,13 @@ export class BuildEvents {
         const floor = Date.now() - maxAgeMs;
         for (const entry of this.#log) {
           if (entry.position > position && Date.parse(entry.occurrence.timestamp) < floor) {
+            // Advance the shared cursor, but report only gaps in this subscription.
             position = entry.position;
-            truncated = true;
+            if (matches(entry)) truncated = true;
           }
         }
       }
     }
-    const matches = ({ occurrence }) => !args.project || args.project === occurrence.data.project;
     const entries = this.#log.filter(e => e.position > position && matches(e));
     return { entries, truncated, position, matches };
   }
